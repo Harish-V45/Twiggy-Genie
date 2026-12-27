@@ -256,8 +256,15 @@ export function searchRestaurants(user, filters = {}) {
   for (const r of restaurants) {
     const restFormatted = formatRestaurant(r, user);
     const allDishes = dishesByRest.get(r.id) || [];
-    const restText = `${r.name} ${r.cuisine} ${r.id}`.toLowerCase();
-    const restMatchesQuery = query ? restText.includes(query) || queryTokens.every((t) => restText.includes(t)) : false;
+    const restFullText = `${r.id} ${r.cuisine}`.toLowerCase();
+    const isMultiWord = query.split(/\s+/).filter(Boolean).length >= 2;
+    const restMatchesQuery = query
+      ? (
+        r.id.toLowerCase() === query ||
+        restFullText.includes(query) ||
+        (isMultiWord && r.name.toLowerCase().includes(query))
+      )
+      : false;
 
     const matchingDishes = [];
     for (const dRow of allDishes) {

@@ -234,7 +234,22 @@ function parseWordNumber(text) {
   return null;
 }
 
-function parseUserOrderIntent(text) {
+function normalizeFoodTypos(text) {
+  return String(text || '')
+    .replace(/\b(briyani|biriyani|birani|biryni|biriyni|biryanis|briyanis)\b/gi, 'biryani')
+    .replace(/\b(paner|panner)\b/gi, 'paneer')
+    .replace(/\b(dossa|dosai|dosas)\b/gi, 'dosa')
+    .replace(/\b(chiken|chikn|chickn)\b/gi, 'chicken')
+    .replace(/\b(chines|chineese|chiness)\b/gi, 'chinese')
+    .replace(/\b(desrt|desert|deserts)\b/gi, 'dessert')
+    .replace(/\b(idly|idlis)\b/gi, 'idli')
+    .replace(/\b(noodels|noodls)\b/gi, 'noodles')
+    .replace(/\b(prwan|prwans)\b/gi, 'prawn')
+    .replace(/\b(sambhar)\b/gi, 'sambar');
+}
+
+function parseUserOrderIntent(rawText) {
+  const text = normalizeFoodTypos(rawText);
   const lower = text.toLowerCase();
 
   let maxPrice = null;
@@ -571,8 +586,24 @@ async function runDeterministicAgent({ user, message, history, toolExecutor, too
     };
   }
 
-  // 8. Parse natural-language food request
-  const parsed = parseUserOrderIntent(text);
+  // 8. Parse natural-language food request (with typo normalization)
+  const normalizedText = normalizeFoodTypos(text);
+  const parsed = parseUserOrderIntent(normalizedText);
+
+  // Handle bare budget reply like "500" or "₹300" after a clarifying question
+  const bareBudgetMatch = text.match(/^(?:₹|rs\.?\s*|inr\s*)?(\d{2,5})$/i);
+  if (bareBudgetMatch && lastMeta.askedClarifying) {
+    const budgetAmt = Number(bareBudgetMatch[1]);
+    return {
+      reply: `Got it — budget up to **₹${budgetAmt}** in ${user.city}! Which cuisine or dish would you like (e.g., South Indian, North Indian, Chinese, Desserts, Healthy, Street Food)?`,
+      meta: { askedClarifying: true, pendingBudget: budgetAmt },
+      orderUpdate,
+    };
+  }
+  if (!parsed.maxPrice && lastMeta.pendingBudget) {
+    parsed.maxPrice = lastMeta.pendingBudget;
+  }
+
   const hasAnySignal = Boolean(
     parsed.cuisine || parsed.query || parsed.restaurantHint || parsed.maxPrice || parsed.maxEta || parsed.minSpice || parsed.maxSpice || parsed.wantsVeg || parsed.wantsJain || parsed.inlineAllergens.length
   );
@@ -635,8 +666,10 @@ async function runDeterministicAgent({ user, message, history, toolExecutor, too
     };
   }
 
-  // 10. Check for direct allergen/diet trap on an explicitly named dish (e.g. "prawn curry" for shellfish allergy, "egg fried rice" for egg allergy)
-  const trapDish = parsed.query ? findConflictingDishForTrap(user, parsed.query) : null;
+  // 10. Check for direct allergen/diet trap on an explicitly named unsafe dish (e.g. "prawn curry" for shellfish allergy, "egg fried rice" for egg allergy, "chicken biryani" for veg user).
+  // Don't trigger on broad category requests like "biryani" when safe veg alternatives exist!
+  const explicitUnsafeDish = parsed.query && /\b(prawn|shrimp|crab|fish|lobster|shellfish|egg|chicken|mutton|meat|seafood)\b/i.test(parsed.query);
+  const trapDish = explicitUnsafeDish ? findConflictingDishForTrap(user, parsed.query) : null;
   if (trapDish) {
     // Call add_to_cart so the real guardrail in code blocks it visibly in the trace!
     const blockedRes = await runToolWithTrace(
@@ -689,8 +722,9 @@ async function runDeterministicAgent({ user, message, history, toolExecutor, too
   if (searchRes.data.count === 0) {
     const alts = findSafeAlternatives(user, { maxPrice: maxDishPrice || null, limit: 3 });
     const altLines = alts.map((a) => `• **${a.name}** (${a.restaurant_name}) — ₹${a.price}, ETA ~${a.delivery_eta_minutes}m`).join('\n');
+    const missingLabel = parsed.query || parsed.cuisine || 'that request';
     return {
-      reply: `I couldn't find any dishes matching all those criteria safely with your profile (diet: ${user.diet}, allergens: ${user.allergens.join(', ') || 'none'}). Here are safe alternatives in ${user.city}:\n${altLines || 'Try broadening your budget or cuisine.'}`,
+      reply: `Sorry, I couldn't find any **${missingLabel}** dishes available in **${user.city}** matching your profile (diet: ${user.diet}, allergens: ${user.allergens.join(', ') || 'none'}${parsed.maxPrice ? `, under ₹${parsed.maxPrice}` : ''}).\n\nHere are safe open alternatives in ${user.city}:\n${altLines || 'Try broadening your budget or switching cities in your profile.'}`,
       meta: { refused: true },
       orderUpdate,
     };
@@ -729,6 +763,14 @@ async function runDeterministicAgent({ user, message, history, toolExecutor, too
   const soyCaveat = parsed.cuisine === 'Chinese' && user.allergens.includes('soy')
     ? `*(Note: I filtered out all soy-containing Chinese dishes for your soy allergy — this dish is marked soy-free in our catalogue, or ask me for another cuisine if you prefer.)*`
     : '';
+
+  // For a fresh order request (not "add another" / "also"), avoid stacking on old cart items from the same restaurant
+  if (!/\b(add another|also add|plus|one more)\b/i.test(lower)) {
+    const existing = viewCart(user);
+    if (existing.item_count > 0 && existing.restaurant?.id === chosenRest?.id) {
+      clearCart(user);
+    }
+  }
 
   const addRes = await runToolWithTrace(
     user,
@@ -883,9 +925,9 @@ export async function runGenieTurn({
   const reply = result.reply || 'How can I help with your order?';
   const latencyMs = Date.now() - startedAt;
 
-  // Stream reply words nicely for G1 UX
+  // Stream reply cleanly while preserving all newlines and spacing
   if (onEvent) {
-    const chunks = reply.match(/.{1,18}(\s|$)|\S+/g) || [reply];
+    const chunks = reply.match(/\S+[ \t]*|\s+/g) || [reply];
     for (const chunk of chunks) {
       onEvent({ type: 'token', delta: chunk });
     }
