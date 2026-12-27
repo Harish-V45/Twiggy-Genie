@@ -113,7 +113,8 @@ function updateProfileUI() {
   badge.className = `diet-badge ${state.user.diet}`;
   badge.textContent = state.user.diet.toUpperCase();
   const allergenNote = state.user.allergens.length ? ` · No ${state.user.allergens.join(', ')}` : '';
-  $('profileSummary').textContent = `${state.user.city} · ₹${state.user.budget}${allergenNote}`;
+  $('profileSummary').textContent = 'Preference';
+  $('profileBtn').title = `${state.user.city} · ₹${state.user.budget}${allergenNote} — click to edit`;
   $('agentModePill').textContent = `Agent: ${state.agentMode}`;
 }
 
