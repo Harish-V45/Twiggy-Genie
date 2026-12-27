@@ -1,0 +1,7 @@
+node_modules/
+.env
+twiggy.db
+twiggy.db-wal
+twiggy.db-shm
+data_raw/
+*.log

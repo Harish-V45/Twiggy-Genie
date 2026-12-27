@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Twiggy Genie — AI Food Ordering</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Auth Modal -->
+  <div id="authScreen" class="auth-screen">
+    <div class="auth-card">
+      <div class="brand-lockup">
+        <div class="brand-logo">T</div>
+        <div>
+          <h1>Twiggy <span>Genie</span></h1>
+          <p class="subtitle">AI food ordering powered by MCP</p>
+        </div>
+      </div>
+
+      <div class="auth-tabs">
+        <button id="tabLogin" class="auth-tab active" type="button">Log In</button>
+        <button id="tabSignup" class="auth-tab" type="button">Sign Up</button>
+      </div>
+
+      <form id="loginForm" class="auth-form">
+        <label>Email
+          <input type="email" id="loginEmail" required placeholder="demo@twiggy.in" value="demo@twiggy.in" />
+        </label>
+        <label>Password
+          <input type="password" id="loginPassword" required placeholder="••••••••" value="demo1234" />
+        </label>
+        <button type="submit" class="btn btn-primary btn-full">Log In to Genie</button>
+        <button type="button" id="demoLoginBtn" class="btn btn-ghost btn-full">Quick Demo Login (Veg · No Peanuts · Bengaluru)</button>
+        <div id="loginError" class="form-error"></div>
+      </form>
+
+      <form id="signupForm" class="auth-form hidden">
+        <label>Full Name
+          <input type="text" id="suName" required placeholder="Priya Nair" />
+        </label>
+        <label>Email
+          <input type="email" id="suEmail" required placeholder="priya@example.com" />
+        </label>
+        <label>Password
+          <input type="password" id="suPassword" required minlength="6" placeholder="Min 6 characters" />
+        </label>
+        <div class="grid-2">
+          <label>City
+            <select id="suCity">
+              <option>Bengaluru</option>
+              <option>Mumbai</option>
+              <option>Delhi</option>
+              <option>Hyderabad</option>
+              <option>Chennai</option>
+              <option>Pune</option>
+            </select>
+          </label>
+          <label>Diet
+            <select id="suDiet">
+              <option value="veg">Veg</option>
+              <option value="jain">Jain</option>
+              <option value="eggetarian">Eggetarian</option>
+              <option value="nonveg">Non-Veg</option>
+            </select>
+          </label>
+        </div>
+        <div class="grid-2">
+          <label>Default Budget (₹)
+            <input type="number" id="suBudget" value="500" min="100" max="10000" />
+          </label>
+          <label>Delivery Address
+            <input type="text" id="suAddress" placeholder="Optional default address" />
+          </label>
+        </div>
+        <label>Allergens to block (hard guardrail)</label>
+        <div id="suAllergens" class="chip-select"></div>
+        <button type="submit" class="btn btn-primary btn-full">Create Account</button>
+        <div id="signupError" class="form-error"></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main App Shell -->
+  <div id="appShell" class="app-shell hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-logo sm">T</div>
+        <div>
+          <div class="brand-title">Twiggy <span>Genie</span></div>
+          <div id="agentModePill" class="mode-label">MCP Connected</div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button id="profileBtn" class="profile-pill" type="button" title="Edit dietary profile & address">
+          <span id="profileDietBadge" class="diet-badge veg">VEG</span>
+          <span id="profileSummary">Bengaluru · ₹500</span>
+        </button>
+        <button id="catalogBtn" class="btn btn-outline btn-sm" type="button">Browse Menu</button>
+        <button id="mcpBtn" class="btn btn-outline btn-sm" type="button">MCP Info</button>
+        <button id="logoutBtn" class="btn btn-ghost btn-sm" type="button">Log out</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- Chat Column -->
+      <section class="chat-panel">
+        <div class="chat-toolbar">
+          <div id="suggestionChips" class="chips-row"></div>
+          <button id="newChatBtn" class="btn btn-ghost btn-sm" type="button">+ New chat</button>
+        </div>
+
+        <div id="chatMessages" class="chat-messages"></div>
+
+        <form id="chatForm" class="chat-input-bar">
+          <button id="voiceBtn" type="button" class="icon-btn" title="Voice input (Web Speech)">🎤</button>
+          <input
+            id="chatInput"
+            type="text"
+            autocomplete="off"
+            placeholder='Try: "something spicy under ₹300 in 30 mins, no peanuts"'
+          />
+          <button id="sendBtn" type="submit" class="btn btn-primary">Send</button>
+        </form>
+      </section>
+
+      <!-- Live Cart & Order Column -->
+      <aside class="side-panel">
+        <div class="card">
+          <div class="card-header">
+            <h2>Live Cart</h2>
+            <button id="clearCartBtn" class="btn-link danger hidden" type="button">Clear</button>
+          </div>
+          <div id="cartContent"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Live Order Tracker</h2>
+            <span id="orderSseDot" class="sse-dot hidden" title="Live SSE connected"></span>
+          </div>
+          <div id="ordersContent"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Profile Modal -->
+  <div id="profileModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Safety Profile & Address</h3>
+        <button class="icon-btn close-modal" data-close="profileModal" type="button">✕</button>
+      </div>
+      <form id="profileForm" class="auth-form">
+        <label>Name <input type="text" id="pfName" required /></label>
+        <div class="grid-2">
+          <label>City
+            <select id="pfCity">
+              <option>Bengaluru</option>
+              <option>Mumbai</option>
+              <option>Delhi</option>
+              <option>Hyderabad</option>
+              <option>Chennai</option>
+              <option>Pune</option>
+            </select>
+          </label>
+          <label>Diet
+            <select id="pfDiet">
+              <option value="veg">Veg</option>
+              <option value="jain">Jain</option>
+              <option value="eggetarian">Eggetarian</option>
+              <option value="nonveg">Non-Veg</option>
+            </select>
+          </label>
+        </div>
+        <div class="grid-2">
+          <label>Default Budget (₹) <input type="number" id="pfBudget" min="100" max="10000" /></label>
+          <label>Delivery Address <input type="text" id="pfAddress" /></label>
+        </div>
+        <label>Allergens (strictly blocked in code)</label>
+        <div id="pfAllergens" class="chip-select"></div>
+        <button type="submit" class="btn btn-primary btn-full">Save Profile</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Catalog Drawer Modal -->
+  <div id="catalogModal" class="modal hidden">
+    <div class="modal-card wide">
+      <div class="modal-header">
+        <h3>Restaurants & Menus</h3>
+        <button class="icon-btn close-modal" data-close="catalogModal" type="button">✕</button>
+      </div>
+      <div class="catalog-filters">
+        <input id="catSearch" type="text" placeholder="Search dish or restaurant (e.g. R013, Dosa, Biryani)..." />
+        <select id="catCuisine">
+          <option value="">All Cuisines</option>
+          <option>South Indian</option>
+          <option>North Indian</option>
+          <option>Chinese</option>
+          <option>Biryani</option>
+          <option>Street Food</option>
+          <option>Healthy</option>
+          <option>Desserts</option>
+          <option>Seafood</option>
+        </select>
+        <button id="catSearchBtn" class="btn btn-primary btn-sm" type="button">Search</button>
+      </div>
+      <div id="catalogAlert" class="inline-alert hidden"></div>
+      <div id="catalogBody" class="catalog-body"></div>
+    </div>
+  </div>
+
+  <!-- MCP Info Modal -->
+  <div id="mcpModal" class="modal hidden">
+    <div class="modal-card wide">
+      <div class="modal-header">
+        <h3>Connect Any MCP Client</h3>
+        <button class="icon-btn close-modal" data-close="mcpModal" type="button">✕</button>
+      </div>
+      <p class="muted">Use your current bearer token with Claude Desktop, Cursor, or MCP Inspector via Streamable HTTP:</p>
+      <div class="code-box">
+        <div class="code-label">MCP Endpoint</div>
+        <code id="mcpEndpointUrl"></code>
+      </div>
+      <div class="code-box">
+        <div class="code-label">Your Active Bearer Token</div>
+        <code id="mcpUserToken" class="wrap-token"></code>
+      </div>
+      <div class="code-box">
+        <div class="code-label">Automated Eval Token Endpoint</div>
+        <pre>curl -X POST http://localhost:3000/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'</pre>
+      </div>
+      <p class="muted small">Exposed tools: <code>search_restaurants</code>, <code>get_menu</code>, <code>add_to_cart</code>, <code>view_cart</code>, <code>preview_order</code>, <code>place_order</code>, <code>track_order</code>, <code>cancel_order</code>.</p>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
