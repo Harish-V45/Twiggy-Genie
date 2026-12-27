@@ -167,13 +167,3 @@ Copy `.env.example` to `.env` for local configuration (never commit `.env`):
 
 
 
-## AI Usage Log
-
-- **Tools used:** Antigravity (Gemini) for architecture planning, scaffolding Express/MCP/UI modules, writing automated tests and the 40-intent eval script, and drafting documentation.
-- **Key human/review checkpoints & fixes driven by testing:**
-  - Caught and fixed strict MCP `outputSchema` validation error (`-32602`) on `add_to_cart` / `track_order` / `cancel_order` using the official `@modelcontextprotocol/sdk` `Client`.
-  - Fixed Windows URL-encoded `import.meta.url` path comparison (`New%20folder%20(2)`) using `fileURLToPath`.
-  - Fixed `DB_PATH=':memory:'` resolution on Windows in `src/config.js`.
-  - Verified `max_total` budget math includes delivery fee (₹29) + 5% tax so `"under 300"` caps dish price at ₹258.
-  - Confirmed zero secrets in code and verified clean startup with `demo@twiggy.in` / `demo1234`, `/api/eval/token`, and `/mcp` `tools/list`.
-- **Runtime AI status:** Tested and benchmarked in `deterministic-mcp` mode (zero API key configured locally); live LLM adapter in `src/agent.js` is ready for any OpenAI-compatible provider key in `.env`.
