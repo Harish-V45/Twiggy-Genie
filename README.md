@@ -165,15 +165,7 @@ Copy `.env.example` to `.env` for local configuration (never commit `.env`):
 | `GEMINI_API_KEY` / `GROQ_API_KEY` / `OPENROUTER_API_KEY` / `OPENAI_API_KEY` | *(unset)* | Optional key to enable live LLM tool calling in Genie |
 | `LLM_PROVIDER` / `LLM_API_KEY` / `LLM_MODEL` / `LLM_BASE_URL` | *(unset)* | Optional explicit override for any OpenAI-compatible provider |
 
-## Hosting (Render / Railway / Fly.io)
 
-This repo includes a `node:22-slim` [Dockerfile](Dockerfile) and [render.yaml](render.yaml) blueprint so the live link works immediately in any incognito browser (no login required to see the login screen, one-click demo login available, and `POST /api/eval/token` + `POST /mcp` work publicly over HTTPS).
-
-**Fastest deploy (Render — free tier):**
-1. Push this folder to a **new public GitHub repository** (created after the brief unlocked).
-2. Go to [render.com](https://render.com) → **New +** → **Blueprint** (or **Web Service** → select your repo → Runtime: **Docker**).
-3. Health check path is `/api/health`. Optionally add `GEMINI_API_KEY` or `GROQ_API_KEY` in Environment Variables.
-4. Once live, verify in an incognito window: `https://<your-service>.onrender.com` and test `POST https://<your-service>.onrender.com/api/eval/token`.
 
 ## AI Usage Log
 
